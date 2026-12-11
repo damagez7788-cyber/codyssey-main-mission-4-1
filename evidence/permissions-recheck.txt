@@ -1,0 +1,152 @@
+$ docker run --rm --network none --memory 128m --cpus 1 codyssey-main-linux:20261211 bash ...
+$ bash -x /opt/codyssey/bootstrap.sh
++ set -euo pipefail
+++ cat /etc/codyssey-lab-id
++ [[ codyssey-isolated-lab-20261211 == codyssey-isolated-lab-20261211 ]]
+++ id -u
++ [[ 0 == 0 ]]
++ for u in devuser guestuser
++ id devuser
++ useradd -m -s /bin/bash devuser
++ for u in devuser guestuser
++ id guestuser
++ useradd -m -s /bin/bash guestuser
++ getent group devteam
++ groupadd devteam
++ usermod -aG devteam devuser
++ install -d -o learner -g learner -m 755 /srv/practice
++ install -d -o root -g devteam -m 2770 /srv/practice/shared
++ printf 'Bootstrap completed. Run permissions.sh as learner.\n'
+Bootstrap completed. Run permissions.sh as learner.
+$ runuser -u learner -- env LC_ALL=C bash /opt/codyssey/permissions.sh
++ $ whoami
+learner
++ $ id
+uid=1001(learner) gid=1001(learner) groups=1001(learner)
++ $ id devuser
+uid=1002(devuser) gid=1002(devuser) groups=1002(devuser),1004(devteam)
++ $ id guestuser
+uid=1003(guestuser) gid=1003(guestuser) groups=1003(guestuser)
++ $ sudo -u devuser bash -c 'printf "team data\n" > /srv/practice/shared/team.txt; cat /srv/practice/shared/team.txt'
+sudo: unable to resolve host 5536b20c7911: Temporary failure in name resolution
+team data
++ $ expect_denied 'guest shared denied' sudo -u guestuser ls /srv/practice/shared
++ $ local 'label=guest shared denied'
++ $ shift
++ $ set +e
++ $ sudo -u guestuser ls /srv/practice/shared
+sudo: unable to resolve host 5536b20c7911: Temporary failure in name resolution
+ls: cannot open directory '/srv/practice/shared': Permission denied
++ $ local result=2
++ $ set -e
++ $ printf '[expected failure] %s exit=%s\n' 'guest shared denied' 2
+[expected failure] guest shared denied exit=2
++ $ [[ 2 -ne 0 ]]
++ $ mkdir -p deletion
++ $ chmod 755 deletion
++ $ printf 'sample\n'
++ $ chmod 444 deletion/read-only.txt
++ $ ls -ld deletion
+drwxr-xr-x 2 learner learner 4096 Dec 11 04:28 deletion
++ $ ls -l deletion/read-only.txt
+-r--r--r-- 1 learner learner 7 Dec 11 04:28 deletion/read-only.txt
++ $ rm -f deletion/read-only.txt
++ $ test '!' -e deletion/read-only.txt
++ $ printf '444 file removed: parent directory allows removal.\n'
+444 file removed: parent directory allows removal.
++ $ printf 'sample\n'
++ $ chmod 444 deletion/read-only.txt
++ $ chmod 555 deletion
++ $ expect_denied 'parent write denied' rm -f deletion/read-only.txt
++ $ local 'label=parent write denied'
++ $ shift
++ $ set +e
++ $ rm -f deletion/read-only.txt
+rm: cannot remove 'deletion/read-only.txt': Permission denied
++ $ local result=1
++ $ set -e
++ $ printf '[expected failure] %s exit=%s\n' 'parent write denied' 1
+[expected failure] parent write denied exit=1
++ $ [[ 1 -ne 0 ]]
++ $ chmod 755 deletion
++ $ rm -f deletion/read-only.txt
++ $ printf 'read permission restored\n'
++ $ chmod 000 unreadable.txt
++ $ expect_denied 'read denied' cat unreadable.txt
++ $ local 'label=read denied'
++ $ shift
++ $ set +e
++ $ cat unreadable.txt
+cat: unreadable.txt: Permission denied
++ $ local result=1
++ $ set -e
++ $ printf '[expected failure] %s exit=%s\n' 'read denied' 1
+[expected failure] read denied exit=1
++ $ [[ 1 -ne 0 ]]
++ $ chmod 644 unreadable.txt
++ $ cat unreadable.txt
+read permission restored
++ $ printf '#!/usr/bin/env bash\nwhoami\n'
++ $ chmod 644 run.sh
++ $ expect_denied 'execute denied' ./run.sh
++ $ local 'label=execute denied'
++ $ shift
++ $ set +e
++ $ ./run.sh
+/opt/codyssey/permissions.sh: line 18: ./run.sh: Permission denied
++ $ local result=126
++ $ set -e
++ $ printf '[expected failure] %s exit=%s\n' 'execute denied' 126
+[expected failure] execute denied exit=126
++ $ [[ 126 -ne 0 ]]
++ $ chmod 755 run.sh
++ $ ./run.sh
+learner
++ $ mkdir -p closed
++ $ chmod 600 closed
++ $ expect_denied 'directory traversal denied' bash -c 'cd /srv/practice/closed'
++ $ local 'label=directory traversal denied'
++ $ shift
++ $ set +e
++ $ bash -c 'cd /srv/practice/closed'
+bash: line 1: cd: /srv/practice/closed: Permission denied
++ $ local result=1
++ $ set -e
++ $ printf '[expected failure] %s exit=%s\n' 'directory traversal denied' 1
+[expected failure] directory traversal denied exit=1
++ $ [[ 1 -ne 0 ]]
++ $ chmod 700 closed
++ $ bash -c 'cd /srv/practice/closed; pwd'
+/srv/practice/closed
++ $ ordinary_pid=82
++ $ sleep 300
+++ $ sudo sh -c 'sleep 300 </dev/null >/dev/null 2>&1 & echo $!'
+sudo: unable to resolve host 5536b20c7911: Temporary failure in name resolution
++ $ root_pid=85
++ $ ps -o user,pid,ppid,comm -p 82,85
+USER         PID    PPID COMMAND
+learner       82      45 sleep
+root          85       1 sleep
++ $ expect_denied 'cannot kill root process as learner' kill -TERM 85
++ $ local 'label=cannot kill root process as learner'
++ $ shift
++ $ set +e
++ $ kill -TERM 85
+/opt/codyssey/permissions.sh: line 18: kill: (85) - Operation not permitted
++ $ local result=1
++ $ set -e
++ $ printf '[expected failure] %s exit=%s\n' 'cannot kill root process as learner' 1
+[expected failure] cannot kill root process as learner exit=1
++ $ [[ 1 -ne 0 ]]
++ $ kill -TERM 82
++ $ sudo kill -TERM 85
+sudo: unable to resolve host 5536b20c7911: Temporary failure in name resolution
++ $ ls -ld /srv/practice /srv/practice/shared
+drwxr-xr-x 5 learner learner 4096 Dec 11 04:28 /srv/practice
+drwxrws--- 2 root    devteam 4096 Dec 11 04:28 /srv/practice/shared
++ $ stat -c '%a %U:%G %n' /srv/practice/shared run.sh
+2770 root:devteam /srv/practice/shared
+755 learner:learner run.sh
++ $ printf 'PERMISSIONS_CHECKS_PASSED\n'
+PERMISSIONS_CHECKS_PASSED
+container_exit=0
