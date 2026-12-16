@@ -3,6 +3,26 @@
 강준권 · 본과정 4-1.
 기존 Ubuntu나 Windows 계정을 변경하지 않고 별도의 Docker 컨테이너에서 실습합니다. 공식 Ubuntu 24.04 LTS 이미지를 사용하며 원문의 Ubuntu 22.04 또는 이에 준하는 Linux 조건에 맞춰 기본 권한을 확인합니다.
 
+## 과제 목표와 확인 위치
+
+아래는 과제에서 연습하는 내용을 구현과 실행 기록에 연결한 설명입니다. 각 항목 끝에서 평가자에게 보여줄 자료를 바로 열 수 있습니다.
+
+### 1. 사용자별 파일 권한 확인하기
+
+파일의 소유자·그룹·기타 사용자에게 읽기, 쓰기, 실행 권한을 다르게 줄 수 있습니다. 격리된 Linux 환경에서 실제 계정을 바꿔 접근 결과를 확인했습니다.
+
+**평가자에게 보여줄 곳**
+
+같은 파일에 대해 허용된 사용자와 거부된 사용자의 결과를 비교합니다. [권한 실습](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/permissions.sh) · [권한 재검증](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/evidence/permissions-recheck.txt#L30-L43)
+
+### 2. 폴더 권한으로 파일 생성·삭제 설명하기
+
+파일 내용을 고치는 권한과 폴더에서 파일 이름을 추가하거나 없애는 권한은 다릅니다. 폴더에서 쓰기와 지나갈 수 있는 권한이 있으면 읽기 전용 파일도 삭제할 수 있는 사례를 확인했습니다.
+
+**평가자에게 보여줄 곳**
+
+권한을 바꿨을 때 의도한 실패가 발생하고 다시 복구된 기록을 보여줍니다. [실패·복구 사례](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/failure-recovery.md?plain=1#L43-L50) · [추가 복구 사례](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/failure-recovery.md?plain=1#L79-L91)
+
 ## 격리 환경 실행
 
 ```sh
