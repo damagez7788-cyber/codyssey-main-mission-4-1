@@ -5,23 +5,73 @@
 
 ## 과제 목표와 확인 위치
 
-아래는 과제에서 연습하는 내용을 구현과 실행 기록에 연결한 설명입니다. 각 항목 끝에서 평가자에게 보여줄 자료를 바로 열 수 있습니다.
+격리된 Linux 실습 환경에서 같은 파일과 폴더를 여러 계정으로 확인했습니다. 명령을 실행한 계정과 그 계정에 적용된 권한을 함께 읽으면 성공과 거부가 갈린 이유를 알 수 있습니다.
 
-### 1. 사용자별 파일 권한 확인하기
+### 1. 계정과 그룹을 만들고 현재 사용자 확인하기
 
-파일의 소유자·그룹·기타 사용자에게 읽기, 쓰기, 실행 권한을 다르게 줄 수 있습니다. 격리된 Linux 환경에서 실제 계정을 바꿔 접근 결과를 확인했습니다.
+**계정**은 명령을 실행하는 주체이고 **그룹**은 여러 계정에 같은 권한을 주는 단위입니다. 준비 단계에서 개발자와 방문자 계정을 만들고 개발자만 `devteam`에 추가했습니다. 이후 일반 사용자 `learner`로 전환했습니다.
 
-**평가자에게 보여줄 곳**
+**구현 내용 및 확인 방법**
 
-같은 파일에 대해 허용된 사용자와 거부된 사용자의 결과를 비교합니다. [권한 실습](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/permissions.sh) · [권한 재검증](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/evidence/permissions-recheck.txt#L30-L43)
+`whoami`로 현재 사용자가 `learner`인지 확인하고 `id`로 사용자와 소속 그룹을 확인합니다. `id devuser`는 개발자의 정보를 조회하는 명령입니다. 실제로 개발자 권한으로 명령을 실행한 곳은 `sudo -u devuser` 줄입니다.
 
-### 2. 폴더 권한으로 파일 생성·삭제 설명하기
+**관련 소스코드**
 
-파일 내용을 고치는 권한과 폴더에서 파일 이름을 추가하거나 없애는 권한은 다릅니다. 폴더에서 쓰기와 지나갈 수 있는 권한이 있으면 읽기 전용 파일도 삭제할 수 있는 사례를 확인했습니다.
+- [계정과 그룹 준비 · `bootstrap.sh` 4~8줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/bootstrap.sh#L4-L8)
+- [전환과 그룹 확인 · `evidence/permissions-recheck.txt` 14~30줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/evidence/permissions-recheck.txt#L14-L30)
 
-**평가자에게 보여줄 곳**
+### 2. 파일과 폴더에서 읽기·쓰기·실행 권한이 달라지는 이유
 
-권한을 바꿨을 때 의도한 실패가 발생하고 다시 복구된 기록을 보여줍니다. [실패·복구 사례](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/failure-recovery.md?plain=1#L43-L50) · [추가 복구 사례](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/failure-recovery.md?plain=1#L79-L91)
+파일의 `r`은 내용 읽기, `w`는 내용 수정, `x`는 실행입니다. 폴더의 `r`은 안에 있는 이름 목록 보기, `w`는 항목 추가·삭제, `x`는 폴더를 통과해 항목에 접근하기입니다. 이 실습에서 파일을 지우려면 부모 폴더에 쓰기와 통과 권한이 모두 필요했습니다.
+
+**구현 내용 및 확인 방법**
+
+같은 읽기 전용 파일(444)을 두 번 비교합니다. 소유자가 부모 폴더에 쓸 수 있을 때는 파일을 지울 수 있었고, 부모 폴더가 555가 되자 삭제가 거절됐습니다. 파일 내용을 쓰는 동작과 폴더에서 이름을 지우는 동작의 차이입니다.
+
+**관련 소스코드**
+
+- [삭제 조건을 바꾼 실험 · `permissions.sh` 25~39줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/permissions.sh#L25-L39)
+- [두 삭제 결과 · `evidence/permissions-recheck.txt` 45~69줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/evidence/permissions-recheck.txt#L45-L69)
+
+### 3. 공유 폴더에 그룹 구성원만 쓸 수 있게 설정하기
+
+`2770`의 마지막 세 자리는 왼쪽부터 소유자 7, 그룹 7, 기타 0입니다. 7은 읽기·쓰기·통과를 모두 허용하고 0은 모두 거부합니다. 맨 앞 2는 새 항목이 폴더의 그룹을 물려받게 하는 설정입니다.
+
+**구현 내용 및 확인 방법**
+
+공유 폴더의 소유자는 `root`, 그룹은 `devteam`입니다. 개발자는 그룹의 7이 적용돼 파일을 만들고 읽었습니다. 방문자는 소유자도 그룹원도 아니므로 마지막 **기타 0**이 적용돼 목록 조회부터 거부됐습니다.
+
+**관련 소스코드**
+
+- [소유자와 권한 값 · `evidence/permissions-recheck.txt` 144~149줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/evidence/permissions-recheck.txt#L144-L149)
+- [개발자 성공과 방문자 거부 · `evidence/permissions-recheck.txt` 26~43줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/evidence/permissions-recheck.txt#L26-L43)
+- [계정별 검사 · `permissions.sh` 9~24줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/permissions.sh#L9-L24)
+
+### 4. 같은 접근 거부 문구에서 서로 다른 원인 찾기
+
+`Permission denied`는 요청한 동작이 허용되지 않았다는 뜻입니다. 어떤 권한이 빠졌는지는 명령과 대상을 함께 봐야 합니다. 파일 읽기 실패는 파일의 읽기 권한, 프로그램 시작 실패는 실행 권한, 폴더 이동 실패는 경로의 통과 권한을 확인합니다.
+
+**구현 내용 및 확인 방법**
+
+`cat`, `./run.sh`, `cd`가 실패한 줄을 차례로 찾습니다. 권한을 바꾼 뒤 같은 동작을 다시 실행해 파일 내용, 실행 계정, 이동한 경로가 각각 출력되는지 확인합니다.
+
+**관련 소스코드**
+
+- [거부와 복구 코드 · `permissions.sh` 41~56줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/permissions.sh#L41-L56)
+- [같은 오류의 세 가지 원인 · `evidence/permissions-recheck.txt` 73~120줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/evidence/permissions-recheck.txt#L73-L120)
+
+### 5. 실행 중인 프로그램의 소유자와 sudo 사용 범위
+
+실행 중인 프로그램을 **프로세스**라고 합니다. 이름이 같아도 어느 계정으로 실행했는지에 따라 종료 권한이 달라집니다. `sudo`는 지정된 명령을 다른 사용자 권한으로 실행하므로 먼저 대상과 소유자를 확인해야 합니다.
+
+**구현 내용 및 확인 방법**
+
+`ps` 결과에서 두 `sleep`의 사용자와 프로세스 번호(PID)를 비교합니다. 일반 사용자는 자신의 실습 프로세스를 종료할 수 있지만 관리자 소유 프로세스에는 거부됐습니다. 관리자 소유의 실습 프로세스는 번호와 소유자를 확인한 뒤 관리자 권한으로 정리했습니다.
+
+**관련 소스코드**
+
+- [프로세스 소유자 검사 · `permissions.sh` 57~63줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/permissions.sh#L57-L63)
+- [종료 거부와 정리 · `evidence/permissions-recheck.txt` 121~142줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-1/blob/main/evidence/permissions-recheck.txt#L121-L142)
 
 ## 격리 환경 실행
 
